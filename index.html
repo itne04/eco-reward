@@ -62,6 +62,14 @@
             overflow: hidden
         }
 
+        .stage {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            overflow: hidden
+        }
+
         #c {
             width: 100%;
             height: 100%;
@@ -69,6 +77,32 @@
             display: block;
             touch-action: none;
             cursor: grab
+        }
+
+        #alert {
+            position: absolute;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-16px);
+            background: rgba(216, 46, 46, .95);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, .35);
+            border-radius: 12px;
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: 700;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .25);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .25s ease, transform .25s ease;
+            z-index: 10;
+            text-align: center;
+            max-width: 90%
+        }
+
+        #alert.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0)
         }
 
         aside {
@@ -128,6 +162,15 @@
             color: var(--red)
         }
 
+        button.w {
+            border-color: #d97706;
+            color: #d97706
+        }
+
+        button.full {
+            grid-column: 1 / -1
+        }
+
         .s {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -181,7 +224,10 @@
 </head>
 
 <body>
-    <canvas id="c"></canvas>
+    <div class="stage">
+        <canvas id="c"></canvas>
+        <div id="alert" role="alert" aria-live="assertive"></div>
+    </div>
     <aside>
         <div>
             <h1>Eco Reward 3D</h1>
@@ -198,8 +244,9 @@
         <div class="g">
             <button class="p" id="bCard">1. ແຕະບັດ RFID</button>
             <button class="p" id="bPet">2. ໃສ່ຕຸກຢາງ</button>
+            <button class="w" id="bHeavy">ໃສ່ຕຸກມີຫີນ (ນ້ຳໜັກເກີນ)</button>
             <button class="d" id="bCan">ໃສ່ຂອງທີ່ບໍ່ແມ່ນຕຸກ</button>
-            <button id="bEnd">ປຸ່ມຈົບລາຍການ</button>
+            <button class="full" id="bEnd">ປຸ່ມຈົບລາຍການ</button>
         </div>
         <div class="g">
             <button data-v="front">ມຸມໜ້າ</button><button data-v="side">ມຸມຂ້າງ</button>
@@ -321,11 +368,47 @@
         box(2.04, .032, 1.64, 0, 1.22, 0, metal);
         box(2.04, .032, 1.64, 0, 1.91, 0, metal);
 
-        // Middle label section (y: 1.22..1.91) - hollow so dropped bottles pass cleanly in X-ray
+        // Middle label section (y: 1.22..1.91) - hollow with right-side cutout for Reject Return Slot
         box(2, .69, .04, 0, 1.565, -.78, wmShell);
         box(.04, .69, 1.6, -.98, 1.565, 0, wmShell);
-        box(.04, .69, 1.6, .98, 1.565, 0, wmShell);
         box(2, .69, .04, 0, 1.565, .78, wmShell);
+        // Right wall with rectangular opening at z: -0.10..0.46, y: 1.34..1.72
+        box(.04, .69, .70, .98, 1.565, -.45, wmShell);
+        box(.04, .69, .34, .98, 1.565, .63, wmShell);
+        box(.04, .19, .56, .98, 1.815, .18, wmShell);
+        box(.04, .12, .56, .98, 1.28, .18, wmShell);
+
+        // Reject Return Slot (ຊ່ອງຄືນສິ່ງຂອງ) on right side + catch tray + flashing LED + sign
+        box(.16, .38, .02, .92, 1.53, -.10, darkChute);
+        box(.16, .38, .02, .92, 1.53, .46, darkChute);
+        box(.16, .02, .56, .92, 1.72, .18, darkChute);
+        // Brushed aluminum frame around return opening
+        box(.03, .028, .60, 1.005, 1.725, .18, metal);
+        box(.03, .028, .60, 1.005, 1.335, .18, metal);
+        box(.03, .40, .028, 1.005, 1.53, -.105, metal);
+        box(.03, .40, .028, 1.005, 1.53, .465, metal);
+        // Protruding metallic catch tray with raised outer lip & side guards
+        box(.30, .024, .58, 1.14, 1.335, .18, metal);
+        box(.024, .095, .58, 1.28, 1.375, .18, metal);
+        box(.28, .085, .022, 1.14, 1.37, -.10, metal);
+        box(.28, .085, .022, 1.14, 1.37, .46, metal);
+        // Reject slot status LED bar
+        const rejectLedMat = M(0xff3b3b, { emissive: 0xff2b2b, emissiveIntensity: .12, roughness: .2 });
+        box(.025, .022, .52, 1.018, 1.742, .18, rejectLedMat, S, false);
+        // Reject slot Lao label plate above opening
+        function drawRejectSign(x) {
+            x.fillStyle = '#c92a2a'; x.fillRect(0, 0, 512, 110);
+            x.fillStyle = '#ffffff'; x.font = '700 42px "Noto Sans Lao", sans-serif'; x.textAlign = 'center';
+            x.fillText('↩ ຊ່ອງຄືນສິ່ງຂອງ', 256, 70);
+            x.textAlign = 'left';
+        }
+        const rejTex = tex(512, 110, drawRejectSign);
+        const rejSign = box(.012, .11, .52, 1.006, 1.825, .18, new THREE.MeshStandardMaterial({ map: rejTex, roughness: .35 }));
+        // Internal angled reject slide chute (visible in X-ray mode)
+        const rejChute = box(.70, .022, .48, .64, 1.62, .18, metal);
+        rejChute.rotation.z = -.52;
+        const rejRail1 = box(.70, .08, .016, .64, 1.66, -.05, metal); rejRail1.rotation.z = -.52;
+        const rejRail2 = box(.70, .08, .016, .64, 1.66, .41, metal); rejRail2.rotation.z = -.52;
 
         // High-res Eco Modern Front Label with recycle emblem & 3-step Lao instructions
         function drawLabel(x) {
@@ -447,6 +530,7 @@
             document.fonts.ready.then(() => {
                 drawLabel(lt.image.getContext('2d')); lt.needsUpdate = true;
                 drawRfid(rfidTex.image.getContext('2d')); rfidTex.needsUpdate = true;
+                drawRejectSign(rejTex.image.getContext('2d')); rejTex.needsUpdate = true;
             });
         }
 
@@ -543,29 +627,41 @@
         const card = box(.31, .20, .012, -.45, 2.2, 1.4, new THREE.MeshStandardMaterial({ map: cardTex, roughness: .25, metalness: .15 }));
         card.visible = false;
 
-        // Bottles (PET & non-PET metal can)
-        function bottle(can) {
+        // Bottles ('pet' = normal PET, 'heavy' = PET filled with stones, 'can' = non-PET metal can)
+        function bottle(type = 'pet') {
             const g = new THREE.Group();
-            if (can) {
+            if (type === 'can') {
                 const b = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .3, 24), M(0xc2c8ce, { metalness: .85, roughness: .22 }));
                 b.rotation.x = Math.PI / 2; b.castShadow = true; g.add(b);
                 const band = new THREE.Mesh(new THREE.CylinderGeometry(.081, .081, .14, 24), M(0xd63636, { metalness: .4, roughness: .35 }));
                 band.rotation.x = Math.PI / 2; g.add(band);
             } else {
-                const petMat = new THREE.MeshPhysicalMaterial({ color: 0xc2e9ff, transparent: true, opacity: .52, roughness: .08, metalness: .05 });
+                const heavy = type === 'heavy';
+                const petMat = new THREE.MeshPhysicalMaterial({ color: 0xc2e9ff, transparent: true, opacity: heavy ? .42 : .52, roughness: .08, metalness: .05 });
                 const b = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .29, 24), petMat);
                 b.rotation.x = Math.PI / 2; b.castShadow = true; g.add(b);
-                const lbl = new THREE.Mesh(new THREE.CylinderGeometry(.086, .086, .09, 24), M(0x22b561, { roughness: .35 }));
-                lbl.rotation.x = Math.PI / 2; g.add(lbl);
+                const lbl = new THREE.Mesh(new THREE.CylinderGeometry(.086, .086, heavy ? .055 : .09, 24), M(heavy ? 0xd97706 : 0x22b561, { roughness: .35 }));
+                lbl.rotation.x = Math.PI / 2; if (heavy) lbl.position.z = .06; g.add(lbl);
                 const n = new THREE.Mesh(new THREE.CylinderGeometry(.032, .072, .08, 18), petMat);
                 n.rotation.x = Math.PI / 2; n.position.z = .185; g.add(n);
                 const c = new THREE.Mesh(new THREE.CylinderGeometry(.036, .036, .04, 18), M(0x1668c8, { roughness: .35 }));
                 c.rotation.x = Math.PI / 2; c.position.z = .245; g.add(c);
+                if (heavy) {
+                    // Visible stones/pebbles inside the translucent bottle
+                    const stoneCols = [0x6b6f75, 0x52565c, 0x7a6a58, 0x4b4e54, 0x857869];
+                    const pos = [[-.028, -.025, -.09], [.03, -.02, -.08], [0, .015, -.05], [-.03, .02, -.02], [.028, -.015, 0], [-.015, -.025, .03], [.02, .02, .04], [0, -.01, -.11]];
+                    pos.forEach((p, idx) => {
+                        const stMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(.026 + (idx % 3) * .006, 0), M(stoneCols[idx % stoneCols.length], { roughness: .92, metalness: .05 }));
+                        stMesh.position.set(p[0], p[1], p[2]);
+                        stMesh.rotation.set(idx, idx * .7, idx * 1.3);
+                        g.add(stMesh);
+                    });
+                }
             }
             S.add(g); return g;
         }
         function rest(g) { g.position.set(Math.random() * 1.15 - .575, .24, Math.random() * .85 - .425); g.rotation.y = Math.random() * 6; }
-        for (let i = 0; i < 4; i++) { const b = bottle(); rest(b); }
+        for (let i = 0; i < 4; i++) { const b = bottle('pet'); rest(b); }
 
         // X-ray mode (disables depthWrite on shell when transparent so internals render cleanly)
         $('xr').onchange = e => {
@@ -589,10 +685,13 @@
         const tw = (ms, f) => new Promise(r => { const s = performance.now(); (function k(n) { const t = Math.min(1, (n - s) / ms); f(t * t * (3 - 2 * t)); t < 1 ? requestAnimationFrame(k) : r() })(s) });
         let AC; function beep(f, ms) { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = 'square'; g.gain.value = .05; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + ms / 1000) } catch (e) { } }
         const log = m => { const l = $('log'); l.textContent += m + '\n'; l.scrollTop = l.scrollHeight };
-        let pts = 0, hasCard = false, busy = false, gOn = 0, rOn = 0;
+        let pts = 0, hasCard = false, busy = false, gOn = 0, rOn = 0, rejFlash = 0;
         const st = t => $('vt').textContent = t;
+        const alertEl = $('alert');
+        function showAlert(msg) { alertEl.textContent = msg; alertEl.classList.add('show'); }
+        function hideAlert() { alertEl.classList.remove('show'); }
         function led(g, r) { gOn = g; rOn = r; ledG.material.emissiveIntensity = g ? 2.2 : .1; ledR.material.emissiveIntensity = r ? 2.2 : .1 }
-        function idle() { lcd('Eco Reward', hasCard ? 'Insert bottle..' : 'Scan Card...'); led(0, 0); st(hasCard ? 'ລໍຖ້າໃສ່ຕຸກ' : 'ລໍຖ້າແຕະບັດ'); }
+        function idle() { lcd('Eco Reward', hasCard ? 'Insert bottle..' : 'Scan Card...'); led(0, 0); rejFlash = 0; hideAlert(); st(hasCard ? 'ລໍຖ້າໃສ່ຕຸກ' : 'ລໍຖ້າແຕະບັດ'); }
         async function doCard() {
             if (busy) return; busy = true;
             if (hasCard) { log('ບັດຖືກແຕະໄປແລ້ວ'); busy = false; return }
@@ -601,15 +700,16 @@
             st('ອ່ານບັດ'); log('RC522: ພົບບັດ UID 4A:7F:2C:91'); $('vc').textContent = '4A7F2C91'; hasCard = true; beep(1200, 120); lcd('Card OK', 'Welcome!'); led(1, 0);
             await sleep(700); await tw(500, t => card.position.z = .86 + .54 * t); card.visible = false; await sleep(500); idle(); busy = false
         }
-        async function doItem(can) {
+        async function doItem(type) {
             if (busy) return;
-            if (!hasCard) { lcd('Scan Card', 'First!'); led(0, 1); beep(300, 400); log('ປະຕິເສດ: ຍັງບໍ່ໄດ້ແຕະບັດ'); st('ຕ້ອງແຕະບັດກ່ອນ'); await sleep(1200); idle(); return }
-            busy = true; const o = bottle(can); const x = .3, y = 2.4; lcd('Insert bottle', 'Detecting...'); st('ກວດຈັບວັດຖຸ'); led(0, 0);
+            if (!hasCard) { lcd('Scan Card', 'First!'); led(0, 1); beep(300, 400); log('ປະຕິເສດ: ຍັງບໍ່ໄດ້ແຕະບັດ'); st('ຕ້ອງແຕະບັດກ່ອນ'); showAlert('⚠️ ກະລຸນາແຕະບັດ RFID ກ່ອນໃສ່ຕຸກ'); await sleep(1400); idle(); return }
+            busy = true; const o = bottle(type); const x = .3, y = 2.4; lcd('Insert bottle', 'Detecting...'); st('ກວດຈັບວັດຖຸ'); led(0, 0);
             await tw(1100, t => { o.position.set(x, y, 1.5 - 1.25 * t); $('vd').textContent = (32 - 26 * t).toFixed(0) + ' cm' });
             log('HC-SR04: ກວດພົບວັດຖຸ <8 cm'); beep(900, 80);
             await tw(400, t => o.position.y = y - .38 * t);
             st('ຊັ່ງນ້ຳໜັກ'); lcd('Weighing...', ''); await sleep(500);
-            const w = can ? Math.round(340 + Math.random() * 30) : Math.round(18 + Math.random() * 10); $('vw').textContent = w + ' g'; log('HX711: ນ້ຳໜັກ ' + w + ' g'); await sleep(700);
+            const w = type === 'can' ? Math.round(340 + Math.random() * 30) : type === 'heavy' ? Math.round(220 + Math.random() * 70) : Math.round(18 + Math.random() * 10);
+            $('vw').textContent = w + ' g'; log('HX711: ນ້ຳໜັກ ' + w + ' g'); await sleep(700);
             if (w <= 60) {
                 log('ຜ່ານເກນ (10-60 g): ເປີດປະຕູເຊີໂວ'); st('ເປີດປະຕູ'); lcd('PET bottle OK', 'Dropping...'); led(1, 0);
                 await tw(500, t => { flap.rotation.x = 1.15 * t; $('vs').textContent = Math.round(90 * t) + '°' });
@@ -619,8 +719,34 @@
                 await tw(500, t => { flap.rotation.x = 1.15 * (1 - t); $('vs').textContent = Math.round(90 * (1 - t)) + '°' });
                 await sleep(1200);
             } else {
-                log('ປະຕິເສດ: ນ້ຳໜັກເກີນ ບໍ່ແມ່ນຕຸກຢາງ'); st('ປະຕິເສດ'); lcd('Rejected!', 'Not PET bottle'); led(0, 1); beep(250, 700);
-                await sleep(500); await tw(900, t => { o.position.set(x, 2.02 + .38 * t, .25 + 1.25 * t); $('vs').textContent = '0°' }); S.remove(o); $('vw').textContent = '0 g'; await sleep(700);
+                const isHeavy = type === 'heavy';
+                led(0, 1); rejFlash = 1;
+                if (isHeavy) {
+                    log('⚠️ ແຈ້ງເຕືອນ: ນ້ຳໜັກເກີນກຳນົດ (' + w + ' g > 60 g) — ພົບສິ່ງແປກປອມໃນຕຸກ');
+                    st('ນ້ຳໜັກເກີນ!');
+                    lcd('OVERWEIGHT!', w + 'g > 60g max');
+                    showAlert('⚠️ ແຈ້ງເຕືອນ: ນ້ຳໜັກເກີນກຳນົດ! (' + w + ' g > 60 g) — ສົ່ງອອກຊ່ອງຄືນສິ່ງຂອງ');
+                    beep(420, 180); await sleep(220); beep(320, 180); await sleep(220); beep(240, 320);
+                } else {
+                    log('⚠️ ປະຕິເສດ: ບໍ່ແມ່ນຕຸກຢາງ (' + w + ' g) — ສົ່ງອອກຊ່ອງຄືນສິ່ງຂອງ');
+                    st('ປະຕິເສດ');
+                    lcd('Rejected!', 'Not PET bottle');
+                    showAlert('⚠️ ປະຕິເສດ: ບໍ່ແມ່ນຕຸກຢາງ (' + w + ' g) — ສົ່ງອອກຊ່ອງຄືນສິ່ງຂອງ');
+                    beep(250, 600);
+                }
+                // Tilt diverter flap toward right-side Reject Return Chute (-90°)
+                await tw(450, t => { flap.rotation.z = -.95 * t; $('vs').textContent = Math.round(-90 * t) + '°' });
+                // Slide rejected item down internal reject chute out into the side return tray
+                await tw(750, t => {
+                    o.position.set(.3 + .84 * t, 2.02 - .59 * t, .25 - .07 * t);
+                    o.rotation.z = -1.2 * t;
+                });
+                log('ຊ່ອງຄືນສິ່ງຂອງ: ສົ່ງວັດຖຸອອກມາແລ້ວ');
+                await tw(450, t => { flap.rotation.z = -.95 * (1 - t); $('vs').textContent = Math.round(-90 * (1 - t)) + '°' });
+                await sleep(1600);
+                // Smoothly remove item from return tray (user collects it)
+                await tw(400, t => { o.position.x = 1.14 + .45 * t; o.position.y = 1.43 + .15 * t; });
+                S.remove(o); $('vw').textContent = '0 g'; await sleep(300);
             }
             $('vw').textContent = '0 g'; $('vd').textContent = '--'; idle(); busy = false
         }
@@ -630,13 +756,14 @@
             lcd('Thank you!', 'Points: ' + pts); led(1, 0); log('ຈົບລາຍການ: ບັນທຶກ ' + pts + ' ຄະແນນລົງບັດ'); st('ຈົບລາຍການ'); await sleep(2000);
             hasCard = false; pts = 0; $('vp').textContent = 0; $('vc').textContent = '-'; idle(); busy = false
         }
-        $('bCard').onclick = doCard; $('bPet').onclick = () => doItem(false); $('bCan').onclick = () => doItem(true); $('bEnd').onclick = doEnd;
+        $('bCard').onclick = doCard; $('bPet').onclick = () => doItem('pet'); $('bHeavy').onclick = () => doItem('heavy'); $('bCan').onclick = () => doItem('can'); $('bEnd').onclick = doEnd;
         lcd('Eco Reward', 'Scan Card...'); log('ລະບົບພ້ອມເຮັດວຽກ');
         size();
         (function loop(t) {
             requestAnimationFrame(loop); t /= 1000;
             if (!gOn && !rOn && !busy) ring.material.emissiveIntensity = .8 + .5 * Math.sin(t * 3); else ring.material.emissiveIntensity = 1.3;
             ledAccentMat.emissiveIntensity = .85 + .25 * Math.sin(t * 2);
+            rejectLedMat.emissiveIntensity = rejFlash ? (1.2 + 1.1 * Math.sin(t * 14)) : .12;
             rl.material.emissiveIntensity = .5 + .5 * Math.sin(t * 4);
             if (cv.clientWidth !== R.domElement.width / R.getPixelRatio() | 0) size();
             cam(); R.render(S, C);
