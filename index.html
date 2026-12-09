@@ -686,24 +686,71 @@
         let AC; function beep(f, ms) { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = 'square'; g.gain.value = .05; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + ms / 1000) } catch (e) { } }
         const log = m => { const l = $('log'); l.textContent += m + '\n'; l.scrollTop = l.scrollHeight };
         let pts = 0, hasCard = false, busy = false, gOn = 0, rOn = 0, rejFlash = 0;
+        let idleTimer = null, idleSec = 0;
+        const IDLE_TIMEOUT = 15;
         const st = t => $('vt').textContent = t;
         const alertEl = $('alert');
         function showAlert(msg) { alertEl.textContent = msg; alertEl.classList.add('show'); }
         function hideAlert() { alertEl.classList.remove('show'); }
         function led(g, r) { gOn = g; rOn = r; ledG.material.emissiveIntensity = g ? 2.2 : .1; ledR.material.emissiveIntensity = r ? 2.2 : .1 }
-        function idle() { lcd('Eco Reward', hasCard ? 'Insert bottle..' : 'Scan Card...'); led(0, 0); rejFlash = 0; hideAlert(); st(hasCard ? 'ລໍຖ້າໃສ່ຕຸກ' : 'ລໍຖ້າແຕະບັດ'); }
+        function stopIdleTimer() { if (idleTimer) { clearInterval(idleTimer); idleTimer = null; } }
+        function startIdleTimer() {
+            stopIdleTimer();
+            if (!hasCard) return;
+            idleSec = IDLE_TIMEOUT;
+            st('ລໍຖ້າໃສ່ຕຸກ (' + idleSec + 's)');
+            lcd('Insert bottle..', 'Timeout: ' + idleSec + 's');
+            idleTimer = setInterval(() => {
+                if (busy || !hasCard) { stopIdleTimer(); return; }
+                idleSec--;
+                if (idleSec > 0) {
+                    st('ລໍຖ້າໃສ່ຕຸກ (' + idleSec + 's)');
+                    lcd('Insert bottle..', 'Timeout: ' + idleSec + 's');
+                    if (idleSec <= 3) beep(700, 65);
+                } else {
+                    stopIdleTimer();
+                    doAutoClose();
+                }
+            }, 1000);
+        }
+        async function doAutoClose() {
+            if (busy || !hasCard) return;
+            busy = true;
+            led(0, 1);
+            st('ປິດລະບົບອັດຕະໂນມັດ');
+            lcd('Session Timeout!', 'Auto Closing...');
+            const msg = pts > 0
+                ? '⏱️ ໝົດເວລາ! ບໍ່ມີການໃສ່ຕຸກ — ບັນທຶກ ' + pts + ' ຄະແນນ ແລະ ປິດລະບົບອັດຕະໂນມັດ'
+                : '⏱️ ໝົດເວລາ! ບໍ່ມີການໃສ່ຕຸກ — ປິດລະບົບອັດຕະໂນມັດ';
+            showAlert(msg);
+            log('⏱️ ໝົດເວລາ (' + IDLE_TIMEOUT + 's): ບໍ່ມີຕຸກເຂົ້າ — ປິດລະບົບອັດຕະໂນມັດ' + (pts > 0 ? ' (ບັນທຶກ ' + pts + ' ຄະແນນ)' : ''));
+            beep(650, 180); await sleep(220); beep(500, 180); await sleep(220); beep(350, 380);
+            await sleep(1800);
+            hasCard = false; pts = 0; $('vp').textContent = 0; $('vc').textContent = '-';
+            idle(); busy = false;
+        }
+        function idle() {
+            stopIdleTimer();
+            led(0, 0); rejFlash = 0; hideAlert();
+            if (hasCard) {
+                startIdleTimer();
+            } else {
+                lcd('Eco Reward', 'Scan Card...');
+                st('ລໍຖ້າແຕະບັດ');
+            }
+        }
         async function doCard() {
-            if (busy) return; busy = true;
-            if (hasCard) { log('ບັດຖືກແຕະໄປແລ້ວ'); busy = false; return }
+            if (busy) return; busy = true; stopIdleTimer();
+            if (hasCard) { log('ບັດຖືກແຕະໄປແລ້ວ'); busy = false; startIdleTimer(); return }
             card.visible = true; card.position.z = 1.4;
             await tw(600, t => card.position.z = 1.4 - .54 * t);
             st('ອ່ານບັດ'); log('RC522: ພົບບັດ UID 4A:7F:2C:91'); $('vc').textContent = '4A7F2C91'; hasCard = true; beep(1200, 120); lcd('Card OK', 'Welcome!'); led(1, 0);
-            await sleep(700); await tw(500, t => card.position.z = .86 + .54 * t); card.visible = false; await sleep(500); idle(); busy = false
+            await sleep(700); await tw(500, t => card.position.z = .86 + .54 * t); card.visible = false; await sleep(500); busy = false; idle();
         }
         async function doItem(type) {
             if (busy) return;
             if (!hasCard) { lcd('Scan Card', 'First!'); led(0, 1); beep(300, 400); log('ປະຕິເສດ: ຍັງບໍ່ໄດ້ແຕະບັດ'); st('ຕ້ອງແຕະບັດກ່ອນ'); showAlert('⚠️ ກະລຸນາແຕະບັດ RFID ກ່ອນໃສ່ຕຸກ'); await sleep(1400); idle(); return }
-            busy = true; const o = bottle(type); const x = .3, y = 2.4; lcd('Insert bottle', 'Detecting...'); st('ກວດຈັບວັດຖຸ'); led(0, 0);
+            stopIdleTimer(); busy = true; const o = bottle(type); const x = .3, y = 2.4; lcd('Insert bottle', 'Detecting...'); st('ກວດຈັບວັດຖຸ'); led(0, 0);
             await tw(1100, t => { o.position.set(x, y, 1.5 - 1.25 * t); $('vd').textContent = (32 - 26 * t).toFixed(0) + ' cm' });
             log('HC-SR04: ກວດພົບວັດຖຸ <8 cm'); beep(900, 80);
             await tw(400, t => o.position.y = y - .38 * t);
@@ -748,13 +795,13 @@
                 await tw(400, t => { o.position.x = 1.14 + .45 * t; o.position.y = 1.43 + .15 * t; });
                 S.remove(o); $('vw').textContent = '0 g'; await sleep(300);
             }
-            $('vw').textContent = '0 g'; $('vd').textContent = '--'; idle(); busy = false
+            $('vw').textContent = '0 g'; $('vd').textContent = '--'; busy = false; idle();
         }
         async function doEnd() {
-            if (busy) return; busy = true; beep(800, 100);
+            if (busy) return; stopIdleTimer(); busy = true; beep(800, 100);
             if (!hasCard) { log('ບໍ່ມີລາຍການໃຫ້ຈົບ'); busy = false; return }
             lcd('Thank you!', 'Points: ' + pts); led(1, 0); log('ຈົບລາຍການ: ບັນທຶກ ' + pts + ' ຄະແນນລົງບັດ'); st('ຈົບລາຍການ'); await sleep(2000);
-            hasCard = false; pts = 0; $('vp').textContent = 0; $('vc').textContent = '-'; idle(); busy = false
+            hasCard = false; pts = 0; $('vp').textContent = 0; $('vc').textContent = '-'; busy = false; idle();
         }
         $('bCard').onclick = doCard; $('bPet').onclick = () => doItem('pet'); $('bHeavy').onclick = () => doItem('heavy'); $('bCan').onclick = () => doItem('can'); $('bEnd').onclick = doEnd;
         lcd('Eco Reward', 'Scan Card...'); log('ລະບົບພ້ອມເຮັດວຽກ');
