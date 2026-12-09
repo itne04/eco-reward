@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="lo">
+
+<head>
+    <meta charset="utf-8">
+    <title>Eco Reward 3D Simulator</title>
+    <meta name="claude:search"
+        content="ຈຳລອງ 3 ມິຕິຂອງຕູ້ຮັບຕຸກຢາງ Eco Reward ທີ່ໃຊ້ Arduino UNO, RFID, ເຊີໂວ, load cell ແລະ HC-SR04 ໝຸນເບິ່ງໄດ້ ແລະ ກົດຈຳລອງການແຕະບັດ ໃສ່ຕຸກ ແລະ ສິ່ງຂອງທີ່ບໍ່ແມ່ນຕຸກ">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #eef3ee;
+            --panel: #fff;
+            --ink: #17301f;
+            --mut: #5b6e61;
+            --line: #cfdccf;
+            --acc: #1f9d4c;
+            --red: #d83b3b;
+            box-sizing: border-box;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px)
+        }
+
+        @media(prefers-color-scheme:dark) {
+            :root:not([data-theme="light"]) {
+                --bg: #101a14;
+                --panel: #18261d;
+                --ink: #e6f2e8;
+                --mut: #9fb5a5;
+                --line: #2c4234
+            }
+        }
+
+        :root[data-theme="dark"] {
+            --bg: #101a14;
+            --panel: #18261d;
+            --ink: #e6f2e8;
+            --mut: #9fb5a5;
+            --line: #2c4234
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        html,
+        body {
+            height: 100%;
+            margin: 0
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--ink);
+            font-family: "Noto Sans Lao", system-ui, sans-serif;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 330px;
+            grid-template-rows: 100%;
+            overflow: hidden
+        }
+
+        #c {
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            display: block;
+            touch-action: none;
+            cursor: grab
+        }
+
+        aside {
+            background: var(--panel);
+            border-left: 1px solid var(--line);
+            padding: 14px;
+            overflow: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px
+        }
+
+        h1 {
+            font-size: 18px;
+            margin: 0
+        }
+
+        p {
+            margin: 0;
+            color: var(--mut);
+            font-size: 13px
+        }
+
+        .g {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px
+        }
+
+        button {
+            font: inherit;
+            font-size: 13px;
+            padding: 9px 8px;
+            border: 1px solid var(--line);
+            background: transparent;
+            color: var(--ink);
+            border-radius: 8px;
+            cursor: pointer
+        }
+
+        button:hover {
+            border-color: var(--acc)
+        }
+
+        button:focus-visible {
+            outline: 2px solid var(--acc)
+        }
+
+        button.p {
+            background: var(--acc);
+            color: #fff;
+            border-color: var(--acc)
+        }
+
+        button.d {
+            border-color: var(--red);
+            color: var(--red)
+        }
+
+        .s {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px
+        }
+
+        .s div {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 6px 8px;
+            font-size: 12px;
+            color: var(--mut)
+        }
+
+        .s b {
+            display: block;
+            font-size: 17px;
+            color: var(--ink);
+            font-variant-numeric: tabular-nums
+        }
+
+        #log {
+            font: 12px/1.5 "Noto Sans Lao", ui-monospace, monospace;
+            background: rgba(0, 0, 0, .06);
+            border-radius: 8px;
+            padding: 8px;
+            height: 150px;
+            overflow: auto;
+            color: var(--mut)
+        }
+
+        label {
+            font-size: 13px;
+            display: flex;
+            gap: 6px;
+            align-items: center
+        }
+
+        @media(max-width:760px) {
+            body {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: 48% 52%
+            }
+
+            aside {
+                border-left: 0;
+                border-top: 1px solid var(--line)
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="c"></canvas>
+    <aside>
+        <div>
+            <h1>Eco Reward 3D</h1>
+            <p>ລາກເມົ້າເພື່ອໝຸນ ເລື່ອນລໍ້ເພື່ອຊູມ ແລ້ວກົດປຸ່ມດ້ານລຸ່ມເພື່ອຈຳລອງການໃຊ້ງານ</p>
+        </div>
+        <div class="s">
+            <div>ຄະແນນລວມ<b id="vp">0</b></div>
+            <div>ບັດ RFID<b id="vc">-</b></div>
+            <div>ນ້ຳໜັກ (HX711)<b id="vw">0 g</b></div>
+            <div>ໄລຍະ (HC-SR04)<b id="vd">--</b></div>
+            <div>ເຊີໂວ<b id="vs">0°</b></div>
+            <div>ສະຖານະ<b id="vt">ພ້ອມ</b></div>
+        </div>
+        <div class="g">
+            <button class="p" id="bCard">1. ແຕະບັດ RFID</button>
+            <button class="p" id="bPet">2. ໃສ່ຕຸກຢາງ</button>
+            <button class="d" id="bCan">ໃສ່ຂອງທີ່ບໍ່ແມ່ນຕຸກ</button>
+            <button id="bEnd">ປຸ່ມຈົບລາຍການ</button>
+        </div>
+        <div class="g">
+            <button data-v="front">ມຸມໜ້າ</button><button data-v="side">ມຸມຂ້າງ</button>
+            <button data-v="top">ມຸມເທິງ</button><button data-v="back">ມຸມຫຼັງ</button>
+        </div>
+        <label><input type="checkbox" id="xr"> ເບິ່ງທະລຸອຸປະກອນພາຍໃນ</label>
+        <div id="log" aria-live="polite"></div>
+    </aside>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        const $ = i => document.getElementById(i), cv = $('c');
+        const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+        R.setPixelRatio(Math.min(devicePixelRatio, 2));
+        R.shadowMap.enabled = true;
+        R.shadowMap.type = THREE.PCFSoftShadowMap;
+        R.toneMapping = THREE.ACESFilmicToneMapping;
+        R.toneMappingExposure = 1.06;
+        const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(40, 1, .1, 50);
+
+        // Studio lighting (Eco Modern soft shadows + metallic rim highlights)
+        S.add(new THREE.HemisphereLight(0xf6fff9, 0x7d8f85, .85));
+        const dl = new THREE.DirectionalLight(0xffffff, .95);
+        dl.position.set(3.5, 6.5, 4.5);
+        dl.castShadow = true;
+        dl.shadow.mapSize.set(1024, 1024);
+        dl.shadow.camera.near = 1; dl.shadow.camera.far = 18;
+        dl.shadow.camera.left = -3.5; dl.shadow.camera.right = 3.5;
+        dl.shadow.camera.top = 4.5; dl.shadow.camera.bottom = -2;
+        dl.shadow.bias = -0.0005;
+        S.add(dl);
+        const rim = new THREE.DirectionalLight(0xd8f5e5, .45);
+        rim.position.set(-4, 4, -3.5);
+        S.add(rim);
+        const pl = new THREE.PointLight(0xffffff, .5, 6);
+        pl.position.set(0, 2.35, .45);
+        S.add(pl);
+
+        // Materials (Eco Modern: Satin White, Rich Emerald, Brushed Aluminum, Dark Slate)
+        const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .5 }, o));
+        const wm = M(0xf4f8f5, { roughness: .42, metalness: .05 });
+        const gm = M(0x168a46, { roughness: .38, metalness: .08 });
+        const gmShell = M(0x168a46, { roughness: .38, metalness: .08, transparent: true });
+        const wmShell = M(0xf4f8f5, { roughness: .42, metalness: .05, transparent: true });
+        const metal = M(0xc8d2d8, { roughness: .26, metalness: .82 });
+        const dark = M(0x1d2522, { roughness: .45, metalness: .28 });
+        const darkChute = M(0x141b18, { roughness: .55, metalness: .4, side: THREE.DoubleSide });
+        const glass = new THREE.MeshPhysicalMaterial({ color: 0xdff4ff, transparent: true, opacity: .22, roughness: .08, metalness: .12, reflectivity: .9 });
+        const ledAccentMat = M(0x3be882, { emissive: 0x2de076, emissiveIntensity: 1.1, roughness: .2 });
+        const shell = [wmShell, gmShell];
+
+        function box(w, h, d, x, y, z, m, g = S, sh = true) {
+            const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+            o.position.set(x, y, z);
+            if (sh) { o.castShadow = true; o.receiveShadow = true; }
+            g.add(o); return o;
+        }
+        function cyl(rt, rb, h, seg, x, y, z, m, g = S, open = false) {
+            const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg, 1, open), m);
+            o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true;
+            g.add(o); return o;
+        }
+        function tex(w, h, f) {
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            const x = c.getContext('2d'); f(x);
+            const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+        }
+
+        // Modern studio floor with soft radial gradient
+        const flTex = tex(512, 512, x => {
+            const g = x.createRadialGradient(256, 256, 20, 256, 256, 256);
+            g.addColorStop(0, '#dde7df'); g.addColorStop(.6, '#cfdcd3'); g.addColorStop(1, '#bccbc0');
+            x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+            x.strokeStyle = 'rgba(22,138,70,0.16)'; x.lineWidth = 4;
+            x.beginPath(); x.arc(256, 256, 175, 0, Math.PI * 2); x.stroke();
+        });
+        const fl = new THREE.Mesh(new THREE.CircleGeometry(4.2, 64), new THREE.MeshStandardMaterial({ map: flTex, roughness: .85, metalness: .02 }));
+        fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; S.add(fl);
+
+        // Base plinth & 4 metallic leveling feet (y: 0..0.09)
+        box(1.9, .06, 1.5, 0, .06, 0, dark);
+        [[-.82, -.62], [.82, -.62], [-.82, .62], [.82, .62]].forEach(([fx, fz]) => {
+            cyl(.055, .065, .035, 16, fx, .0175, fz, metal);
+        });
+
+        // Lower bin structure (y: 0.09..1.22)
+        box(2, .05, 1.6, 0, .115, 0, wm);
+        box(2, 1.13, .045, 0, .655, -.778, wm);
+        box(.045, 1.13, 1.6, -.978, .655, 0, wm);
+        box(.045, 1.13, 1.6, .978, .655, 0, wm);
+        // Front door surround
+        box(2, .11, .045, 0, .145, .778, wm);
+        box(2, .10, .045, 0, 1.17, .778, wm);
+        box(.20, .92, .045, -.90, .66, .778, wm);
+        box(.20, .92, .045, .90, .66, .778, wm);
+        // Brushed aluminum window frame + reflective glass door
+        box(1.64, .032, .035, 0, 1.11, .795, metal);
+        box(1.64, .032, .035, 0, .21, .795, metal);
+        box(.032, .93, .035, -.805, .66, .795, metal);
+        box(.032, .93, .035, .805, .66, .795, metal);
+        box(1.58, .88, .018, 0, .66, .792, glass, S, false);
+        // Door hinges (left) + modern handle & lock (right)
+        [.38, .94].forEach(hy => cyl(.018, .018, .11, 12, -.82, hy, .815, metal));
+        box(.024, .28, .02, .88, .68, .845, metal);
+        box(.024, .024, .045, .88, .80, .82, metal);
+        box(.024, .024, .045, .88, .56, .82, metal);
+        const lock = cyl(.024, .024, .018, 16, .88, .92, .808, metal); lock.rotation.x = Math.PI / 2;
+        box(.006, .022, .008, .88, .92, .818, dark);
+        // Inner collection bin liner
+        const linerMat = M(0x2d4235, { transparent: true, opacity: .38, roughness: .7 });
+        box(1.72, .02, 1.32, 0, .15, 0, linerMat, S, false);
+        box(1.72, .45, .02, 0, .38, -.65, linerMat, S, false);
+        box(.02, .45, 1.32, -.85, .38, 0, linerMat, S, false);
+        box(.02, .45, 1.32, .85, .38, 0, linerMat, S, false);
+
+        // Rounded corner columns + metallic divider trims
+        [[-.99, -.79], [.99, -.79], [-.99, .79], [.99, .79]].forEach(([cx, cz]) => {
+            cyl(.045, .045, 2.83, 16, cx, 1.505, cz, metal);
+        });
+        box(2.04, .032, 1.64, 0, 1.22, 0, metal);
+        box(2.04, .032, 1.64, 0, 1.91, 0, metal);
+
+        // Middle label section (y: 1.22..1.91) - hollow so dropped bottles pass cleanly in X-ray
+        box(2, .69, .04, 0, 1.565, -.78, wmShell);
+        box(.04, .69, 1.6, -.98, 1.565, 0, wmShell);
+        box(.04, .69, 1.6, .98, 1.565, 0, wmShell);
+        box(2, .69, .04, 0, 1.565, .78, wmShell);
+
+        // High-res Eco Modern Front Label with recycle emblem & 3-step Lao instructions
+        function drawLabel(x) {
+            x.fillStyle = '#f7fbf8'; x.fillRect(0, 0, 1024, 360);
+            // Subtle soft mint header wave
+            const gr = x.createLinearGradient(0, 0, 1024, 0);
+            gr.addColorStop(0, '#e5f5eb'); gr.addColorStop(1, '#f4faf6');
+            x.fillStyle = gr; x.fillRect(0, 0, 1024, 248);
+            // Left circular Eco badge + 3-arrow recycle icon
+            x.save();
+            x.translate(140, 126);
+            x.fillStyle = '#168a46';
+            x.beginPath(); x.arc(0, 0, 82, 0, Math.PI * 2); x.fill();
+            x.strokeStyle = '#ffffff'; x.lineWidth = 10; x.lineCap = 'round';
+            for (let i = 0; i < 3; i++) {
+                x.save(); x.rotate((i * 2 * Math.PI) / 3 - Math.PI / 6);
+                x.beginPath(); x.arc(0, 0, 44, -0.35, 1.25); x.stroke();
+                // Arrowhead
+                const ax = 44 * Math.cos(1.25), ay = 44 * Math.sin(1.25);
+                x.fillStyle = '#ffffff';
+                x.beginPath();
+                x.moveTo(ax + 12, ay - 6); x.lineTo(ax - 12, ay + 14); x.lineTo(ax - 10, ay - 14);
+                x.closePath(); x.fill();
+                x.restore();
+            }
+            x.restore();
+            // Brand title & Lao subtitle
+            x.fillStyle = '#126b36';
+            x.font = '700 84px "Noto Sans Lao", sans-serif';
+            x.fillText('Eco Reward', 260, 122);
+            x.fillStyle = '#1f4d32';
+            x.font = '700 46px "Noto Sans Lao", sans-serif';
+            x.fillText('ຕູ້ຮັບຕຸກຢາງ ແລກຄະແນນ', 262, 194);
+            // Bottom 3-step instruction strip
+            x.fillStyle = '#168a46'; x.fillRect(0, 248, 1024, 112);
+            x.fillStyle = '#ffffff';
+            x.font = '600 34px "Noto Sans Lao", sans-serif';
+            x.textAlign = 'center';
+            x.fillText('① ແຕະບັດ RFID     ➜     ② ໃສ່ຕຸກຢາງ     ➜     ③ ຮັບຄະແນນ', 512, 316);
+            x.textAlign = 'left';
+        }
+        const lt = tex(1024, 360, drawLabel);
+        const lpMat = new THREE.MeshStandardMaterial({ map: lt, roughness: .35, metalness: .04, transparent: true });
+        const lp = box(1.92, .65, .012, 0, 1.565, .806, lpMat);
+        shell.push(lpMat);
+
+        // Upper electronics cabinet (y: 1.91..2.92) - hollow with REAL cutout for bottle chute
+        box(2, 1.01, .04, 0, 2.415, -.78, gmShell);
+        box(.04, 1.01, 1.6, -.98, 2.415, 0, gmShell);
+        box(.04, 1.01, 1.6, .98, 2.415, 0, gmShell);
+        box(2, .04, 1.6, 0, 2.90, 0, gmShell);
+        // Front green face with circular hole at (0.3, 2.4) radius 0.27
+        const frontShape = new THREE.Shape();
+        frontShape.moveTo(-1, 1.91); frontShape.lineTo(1, 1.91); frontShape.lineTo(1, 2.92); frontShape.lineTo(-1, 2.92); frontShape.closePath();
+        const holePath = new THREE.Path();
+        holePath.absarc(.3, 2.4, .27, 0, Math.PI * 2, true);
+        frontShape.holes.push(holePath);
+        const frontMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(frontShape, { depth: .04, bevelEnabled: false, curveSegments: 36 }), gmShell);
+        frontMesh.position.z = .76; frontMesh.castShadow = true; frontMesh.receiveShadow = true;
+        S.add(frontMesh);
+
+        // Sleek layered top roof canopy + ambient emerald LED strip
+        box(2.08, .055, 1.68, 0, 2.95, 0, wmShell);
+        box(1.94, .035, 1.54, 0, 2.995, 0, gmShell);
+        box(2.05, .018, 1.65, 0, 2.918, 0, ledAccentMat, S, false);
+
+        // Rear ventilation louvers on back of upper cabinet
+        for (let i = 0; i < 6; i++) {
+            box(.55, .022, .025, -.35, 2.22 + i * .085, -.805, dark);
+        }
+        box(.28, .16, .03, .55, 2.15, -.805, dark); // rear AC power inlet plate
+
+        // Realistic 16x2 LCD Module with recessed bezel, glass & corner screws
+        const lc = document.createElement('canvas'); lc.width = 512; lc.height = 160;
+        const lx = lc.getContext('2d'), lT = new THREE.CanvasTexture(lc);
+        lT.anisotropy = 4;
+        function lcd(a, b) {
+            const bg = lx.createLinearGradient(0, 0, 0, 160);
+            bg.addColorStop(0, '#105cc4'); bg.addColorStop(1, '#0b4498');
+            lx.fillStyle = bg; lx.fillRect(0, 0, 512, 160);
+            // Subtle LCD dot-matrix scanlines
+            lx.fillStyle = 'rgba(0,0,0,0.08)';
+            for (let y = 0; y < 160; y += 6) lx.fillRect(0, y, 512, 2);
+            lx.fillStyle = '#e6f3ff';
+            lx.font = 'bold 48px ui-monospace, monospace';
+            lx.fillText(a.slice(0, 16), 20, 64);
+            lx.fillText(b.slice(0, 16), 20, 134);
+            lT.needsUpdate = true;
+        }
+        box(.98, .35, .04, -.35, 2.7, .81, dark);
+        box(.92, .29, .015, -.35, 2.7, .825, M(0x0b110f));
+        box(.88, .25, .008, -.35, 2.7, .833, new THREE.MeshBasicMaterial({ map: lT }), S, false);
+        [[-.80, 2.84], [.10, 2.84], [-.80, 2.56], [.10, 2.56]].forEach(([sx, sy]) => {
+            const sc = cyl(.014, .014, .015, 10, sx, sy, .832, metal); sc.rotation.x = Math.PI / 2;
+        });
+
+        // Realistic RFID Reader Pad with contactless wave graphic & Lao label
+        function drawRfid(x) {
+            x.fillStyle = '#181f1d'; x.fillRect(0, 0, 256, 210);
+            x.strokeStyle = 'rgba(74,163,255,0.45)'; x.lineWidth = 6;
+            x.strokeRect(10, 10, 236, 190);
+            // Contactless wave arcs
+            x.strokeStyle = '#5ab2ff'; x.lineWidth = 8; x.lineCap = 'round';
+            for (let r = 18; r <= 54; r += 18) {
+                x.beginPath(); x.arc(128, 92, r, -Math.PI * .78, -Math.PI * .22); x.stroke();
+            }
+            x.fillStyle = '#5ab2ff'; x.beginPath(); x.arc(128, 102, 7, 0, Math.PI * 2); x.fill();
+            x.fillStyle = '#e5f2ff'; x.font = '700 28px "Noto Sans Lao", sans-serif'; x.textAlign = 'center';
+            x.fillText('ແຕະບັດ RFID', 128, 174);
+            x.textAlign = 'left';
+        }
+        const rfidTex = tex(256, 210, drawRfid);
+        box(.62, .50, .035, -.45, 2.2, .81, dark);
+        box(.58, .46, .01, -.45, 2.2, .83, new THREE.MeshStandardMaterial({ map: rfidTex, roughness: .22, metalness: .15 }));
+        const rl = new THREE.Mesh(new THREE.TorusGeometry(.085, .011, 10, 28), M(0x4aa3ff, { emissive: 0x4aa3ff, emissiveIntensity: .9 }));
+        rl.position.set(-.45, 2.24, .84); S.add(rl);
+
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => {
+                drawLabel(lt.image.getContext('2d')); lt.needsUpdate = true;
+                drawRfid(rfidTex.image.getContext('2d')); rfidTex.needsUpdate = true;
+            });
+        }
+
+        // Bottle Intake Chute Tunnel + Brushed Aluminum Bezel + Animated LED Ring
+        const chute = cyl(.268, .25, .56, 36, .3, 2.4, .52, darkChute, S, true);
+        chute.rotation.x = Math.PI / 2;
+        const chuteRim = new THREE.Mesh(new THREE.TorusGeometry(.282, .024, 14, 42), metal);
+        chuteRim.position.set(.3, 2.4, .812); S.add(chuteRim);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(.315, .024, 14, 44), M(0x35e07a, { emissive: 0x35e07a, emissiveIntensity: 1, roughness: .2 }));
+        ring.position.set(.3, 2.4, .82); S.add(ring);
+
+        // Status LEDs inside chrome bezels
+        [2.72, 2.45].forEach(ly => {
+            const bz = new THREE.Mesh(new THREE.TorusGeometry(.068, .015, 10, 24), metal);
+            bz.position.set(.82, ly, .815); S.add(bz);
+        });
+        const ledG = new THREE.Mesh(new THREE.SphereGeometry(.058, 18, 18), M(0x1fd060, { emissive: 0x1fd060, emissiveIntensity: .1, roughness: .15 }));
+        ledG.position.set(.82, 2.72, .815);
+        const ledR = new THREE.Mesh(new THREE.SphereGeometry(.058, 18, 18), M(0xff3030, { emissive: 0xff3030, emissiveIntensity: .1, roughness: .15 }));
+        ledR.position.set(.82, 2.45, .815); S.add(ledG, ledR);
+
+        // Tactile Side Push Button with recessed metallic bezel
+        const btnBase = cyl(.09, .095, .025, 20, 1.01, 2.4, .4, metal); btnBase.rotation.z = Math.PI / 2;
+        const btn = cyl(.062, .062, .045, 20, 1.03, 2.4, .4, M(0xd93838, { roughness: .3 })); btn.rotation.z = Math.PI / 2;
+
+        // Detailed Internals (visible in X-ray mode)
+        const inn = [];
+        // Arduino UNO detailed module
+        const ardG = new THREE.Group(); ardG.position.set(-.45, 2.45, -.5); S.add(ardG);
+        box(.62, .42, .03, 0, 0, 0, M(0x007f85, { roughness: .4 }), ardG); // Teal PCB
+        box(.11, .10, .09, -.26, .10, .055, metal, ardG); // USB-B port
+        box(.09, .07, .08, -.26, -.12, .05, dark, ardG); // DC barrel jack
+        box(.28, .07, .035, .04, -.04, .03, dark, ardG); // ATmega328P DIP IC
+        box(.46, .03, .05, .04, .17, .035, dark, ardG); // Top pin headers
+        box(.46, .03, .05, .04, -.17, .035, dark, ardG); // Bottom pin headers
+        box(.03, .03, .025, .24, .08, .025, M(0x28ff78, { emissive: 0x28ff78, emissiveIntensity: 1.5 }), ardG, false); // Power LED
+        inn.push(ardG);
+
+        // HX711 Amplifier PCB + Piezo Buzzer + Metal Power Supply Unit
+        const hx = box(.28, .18, .025, -.45, 2.08, -.5, M(0x1f8a4c));
+        box(.08, .08, .02, -.45, 2.08, -.48, dark); // HX711 IC
+        const buz = cyl(.065, .065, .09, 18, -.78, 2.08, -.5, dark); buz.rotation.x = Math.PI / 2;
+        box(.38, .26, .24, .65, 2.66, -.58, metal); // Internal PSU box
+        inn.push(hx, buz);
+
+        // HC-SR04 Ultrasonic Sensor with dual metallic transducers
+        const us = box(.46, .21, .035, .3, 2.4, -.72, M(0x1e60a8));
+        [-.12, .12].forEach(dx => {
+            const c = cyl(.072, .072, .075, 20, .3 + dx, 2.4, -.67, metal); c.rotation.x = Math.PI / 2;
+            const mesh = cyl(.056, .056, .01, 16, .3 + dx, 2.4, -.632, M(0x3a4248, { metalness: .6 })); mesh.rotation.x = Math.PI / 2;
+            inn.push(c, mesh);
+        });
+        inn.push(us);
+
+        // Load Cell Bar with white strain gauge pads + Servo Motor + Hinged Metallic Flap
+        box(.11, .075, .44, .3, 1.87, .05, metal);
+        box(.09, .018, .11, .3, 1.915, .05, M(0xffffff)); // strain gauge silicone pad
+        const servo = box(.22, .20, .12, .72, 1.98, -.15, M(0x1b52bd));
+        box(.30, .03, .12, .72, 2.02, -.15, M(0x1b52bd)); // mounting tabs
+        const horn = cyl(.035, .035, .05, 14, .60, 1.98, -.15, M(0xf0f4f8)); horn.rotation.z = Math.PI / 2;
+        const flap = new THREE.Group(); flap.position.set(.3, 1.95, -.15); S.add(flap);
+        const fm = box(.44, .024, .48, 0, 0, .24, metal, flap);
+        inn.push(servo, horn, fm);
+
+        // Colorful Jumper Wire Harnesses connecting Arduino UNO to peripherals
+        function wire(pts, col) {
+            const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+            const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, .011, 8, false), M(col, { roughness: .4 }));
+            S.add(m); inn.push(m);
+        }
+        // Arduino -> LCD
+        wire([[-.38, 2.62, -.46], [-.38, 2.75, .10], [-.35, 2.70, .74]], 0x3b82f6);
+        wire([[-.34, 2.62, -.46], [-.34, 2.72, .12], [-.31, 2.68, .74]], 0xf59e0b);
+        // Arduino -> RFID
+        wire([[-.46, 2.28, -.46], [-.56, 2.22, .12], [-.48, 2.20, .74]], 0xef4444);
+        wire([[-.42, 2.28, -.46], [-.52, 2.18, .14], [-.44, 2.18, .74]], 0x22c55e);
+        // Arduino -> HC-SR04
+        wire([[-.22, 2.52, -.46], [.02, 2.58, -.60], [.22, 2.44, -.70]], 0xfacc15);
+        // Arduino -> HX711 -> Load Cell
+        wire([[-.45, 2.28, -.46], [-.45, 2.18, -.44], [-.45, 2.10, -.48]], 0xa855f7);
+        wire([[-.32, 2.05, -.48], [-.05, 1.92, -.30], [.26, 1.88, -.08]], 0xe5e7eb);
+        // Arduino -> Servo
+        wire([[-.25, 2.30, -.46], [.25, 2.10, -.45], [.68, 2.00, -.18]], 0xf97316);
+
+        // Realistic Eco Member RFID Smart Card
+        const cardTex = tex(256, 160, x => {
+            const g = x.createLinearGradient(0, 0, 256, 160);
+            g.addColorStop(0, '#1fa656'); g.addColorStop(1, '#0f6a34');
+            x.fillStyle = g; x.fillRect(0, 0, 256, 160);
+            x.fillStyle = '#f2c94c'; x.fillRect(24, 52, 42, 32); // gold chip
+            x.fillStyle = '#ffffff'; x.font = 'bold 24px sans-serif'; x.fillText('ECO MEMBER', 24, 34);
+            x.font = '16px monospace'; x.fillStyle = 'rgba(255,255,255,0.85)'; x.fillText('UID 4A:7F:2C:91', 24, 134);
+        });
+        const card = box(.31, .20, .012, -.45, 2.2, 1.4, new THREE.MeshStandardMaterial({ map: cardTex, roughness: .25, metalness: .15 }));
+        card.visible = false;
+
+        // Bottles (PET & non-PET metal can)
+        function bottle(can) {
+            const g = new THREE.Group();
+            if (can) {
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .3, 24), M(0xc2c8ce, { metalness: .85, roughness: .22 }));
+                b.rotation.x = Math.PI / 2; b.castShadow = true; g.add(b);
+                const band = new THREE.Mesh(new THREE.CylinderGeometry(.081, .081, .14, 24), M(0xd63636, { metalness: .4, roughness: .35 }));
+                band.rotation.x = Math.PI / 2; g.add(band);
+            } else {
+                const petMat = new THREE.MeshPhysicalMaterial({ color: 0xc2e9ff, transparent: true, opacity: .52, roughness: .08, metalness: .05 });
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .29, 24), petMat);
+                b.rotation.x = Math.PI / 2; b.castShadow = true; g.add(b);
+                const lbl = new THREE.Mesh(new THREE.CylinderGeometry(.086, .086, .09, 24), M(0x22b561, { roughness: .35 }));
+                lbl.rotation.x = Math.PI / 2; g.add(lbl);
+                const n = new THREE.Mesh(new THREE.CylinderGeometry(.032, .072, .08, 18), petMat);
+                n.rotation.x = Math.PI / 2; n.position.z = .185; g.add(n);
+                const c = new THREE.Mesh(new THREE.CylinderGeometry(.036, .036, .04, 18), M(0x1668c8, { roughness: .35 }));
+                c.rotation.x = Math.PI / 2; c.position.z = .245; g.add(c);
+            }
+            S.add(g); return g;
+        }
+        function rest(g) { g.position.set(Math.random() * 1.15 - .575, .24, Math.random() * .85 - .425); g.rotation.y = Math.random() * 6; }
+        for (let i = 0; i < 4; i++) { const b = bottle(); rest(b); }
+
+        // X-ray mode (disables depthWrite on shell when transparent so internals render cleanly)
+        $('xr').onchange = e => {
+            const on = e.target.checked;
+            shell.forEach(m => { m.opacity = on ? .12 : 1; m.depthWrite = !on; m.transparent = true; });
+        };
+
+        // Orbit camera
+        let th = .38, ph = 1.24, rad = 7.2; const T = new THREE.Vector3(0, 1.5, 0);
+        const V = { front: [0, 1.3, 7], side: [1.45, 1.3, 7], top: [.2, .25, 7.5], back: [3.14, 1.3, 7] };
+        function cam() { C.position.set(T.x + rad * Math.sin(ph) * Math.sin(th), T.y + rad * Math.cos(ph), T.z + rad * Math.sin(ph) * Math.cos(th)); C.lookAt(T) }
+        let dr = 0, lx0, ly0; cv.onpointerdown = e => { dr = 1; lx0 = e.clientX; ly0 = e.clientY; cv.setPointerCapture(e.pointerId) };
+        cv.onpointerup = () => dr = 0; cv.onpointermove = e => { if (!dr) return; th -= (e.clientX - lx0) * .008; ph = Math.min(1.75, Math.max(.1, ph - (e.clientY - ly0) * .008)); lx0 = e.clientX; ly0 = e.clientY };
+        cv.onwheel = e => { e.preventDefault(); rad = Math.min(12, Math.max(3, rad + e.deltaY * .005)) };
+        document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const v = V[b.dataset.v]; th = v[0]; ph = v[1]; rad = v[2] });
+        function size() { const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return; R.setSize(r.width, r.height, false); C.aspect = r.width / r.height; C.updateProjectionMatrix() }
+        addEventListener('resize', size);
+
+        // Simulation helpers
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        const tw = (ms, f) => new Promise(r => { const s = performance.now(); (function k(n) { const t = Math.min(1, (n - s) / ms); f(t * t * (3 - 2 * t)); t < 1 ? requestAnimationFrame(k) : r() })(s) });
+        let AC; function beep(f, ms) { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = 'square'; g.gain.value = .05; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + ms / 1000) } catch (e) { } }
+        const log = m => { const l = $('log'); l.textContent += m + '\n'; l.scrollTop = l.scrollHeight };
+        let pts = 0, hasCard = false, busy = false, gOn = 0, rOn = 0;
+        const st = t => $('vt').textContent = t;
+        function led(g, r) { gOn = g; rOn = r; ledG.material.emissiveIntensity = g ? 2.2 : .1; ledR.material.emissiveIntensity = r ? 2.2 : .1 }
+        function idle() { lcd('Eco Reward', hasCard ? 'Insert bottle..' : 'Scan Card...'); led(0, 0); st(hasCard ? 'ລໍຖ້າໃສ່ຕຸກ' : 'ລໍຖ້າແຕະບັດ'); }
+        async function doCard() {
+            if (busy) return; busy = true;
+            if (hasCard) { log('ບັດຖືກແຕະໄປແລ້ວ'); busy = false; return }
+            card.visible = true; card.position.z = 1.4;
+            await tw(600, t => card.position.z = 1.4 - .54 * t);
+            st('ອ່ານບັດ'); log('RC522: ພົບບັດ UID 4A:7F:2C:91'); $('vc').textContent = '4A7F2C91'; hasCard = true; beep(1200, 120); lcd('Card OK', 'Welcome!'); led(1, 0);
+            await sleep(700); await tw(500, t => card.position.z = .86 + .54 * t); card.visible = false; await sleep(500); idle(); busy = false
+        }
+        async function doItem(can) {
+            if (busy) return;
+            if (!hasCard) { lcd('Scan Card', 'First!'); led(0, 1); beep(300, 400); log('ປະຕິເສດ: ຍັງບໍ່ໄດ້ແຕະບັດ'); st('ຕ້ອງແຕະບັດກ່ອນ'); await sleep(1200); idle(); return }
+            busy = true; const o = bottle(can); const x = .3, y = 2.4; lcd('Insert bottle', 'Detecting...'); st('ກວດຈັບວັດຖຸ'); led(0, 0);
+            await tw(1100, t => { o.position.set(x, y, 1.5 - 1.25 * t); $('vd').textContent = (32 - 26 * t).toFixed(0) + ' cm' });
+            log('HC-SR04: ກວດພົບວັດຖຸ <8 cm'); beep(900, 80);
+            await tw(400, t => o.position.y = y - .38 * t);
+            st('ຊັ່ງນ້ຳໜັກ'); lcd('Weighing...', ''); await sleep(500);
+            const w = can ? Math.round(340 + Math.random() * 30) : Math.round(18 + Math.random() * 10); $('vw').textContent = w + ' g'; log('HX711: ນ້ຳໜັກ ' + w + ' g'); await sleep(700);
+            if (w <= 60) {
+                log('ຜ່ານເກນ (10-60 g): ເປີດປະຕູເຊີໂວ'); st('ເປີດປະຕູ'); lcd('PET bottle OK', 'Dropping...'); led(1, 0);
+                await tw(500, t => { flap.rotation.x = 1.15 * t; $('vs').textContent = Math.round(90 * t) + '°' });
+                const tx = Math.random() * 1.15 - .575, tz = Math.random() * .85 - .425, y0 = o.position.y;
+                await tw(900, t => { o.position.set(.3 + (tx - .3) * t, y0 + (.24 - y0) * t * t, .25 + (tz - .25) * t); o.rotation.y = t * 2 });
+                pts++; $('vp').textContent = pts; beep(1500, 150); log('+1 ຄະແນນ (ລວມ ' + pts + ')'); lcd('+1 Point', 'Total: ' + pts);
+                await tw(500, t => { flap.rotation.x = 1.15 * (1 - t); $('vs').textContent = Math.round(90 * (1 - t)) + '°' });
+                await sleep(1200);
+            } else {
+                log('ປະຕິເສດ: ນ້ຳໜັກເກີນ ບໍ່ແມ່ນຕຸກຢາງ'); st('ປະຕິເສດ'); lcd('Rejected!', 'Not PET bottle'); led(0, 1); beep(250, 700);
+                await sleep(500); await tw(900, t => { o.position.set(x, 2.02 + .38 * t, .25 + 1.25 * t); $('vs').textContent = '0°' }); S.remove(o); $('vw').textContent = '0 g'; await sleep(700);
+            }
+            $('vw').textContent = '0 g'; $('vd').textContent = '--'; idle(); busy = false
+        }
+        async function doEnd() {
+            if (busy) return; busy = true; beep(800, 100);
+            if (!hasCard) { log('ບໍ່ມີລາຍການໃຫ້ຈົບ'); busy = false; return }
+            lcd('Thank you!', 'Points: ' + pts); led(1, 0); log('ຈົບລາຍການ: ບັນທຶກ ' + pts + ' ຄະແນນລົງບັດ'); st('ຈົບລາຍການ'); await sleep(2000);
+            hasCard = false; pts = 0; $('vp').textContent = 0; $('vc').textContent = '-'; idle(); busy = false
+        }
+        $('bCard').onclick = doCard; $('bPet').onclick = () => doItem(false); $('bCan').onclick = () => doItem(true); $('bEnd').onclick = doEnd;
+        lcd('Eco Reward', 'Scan Card...'); log('ລະບົບພ້ອມເຮັດວຽກ');
+        size();
+        (function loop(t) {
+            requestAnimationFrame(loop); t /= 1000;
+            if (!gOn && !rOn && !busy) ring.material.emissiveIntensity = .8 + .5 * Math.sin(t * 3); else ring.material.emissiveIntensity = 1.3;
+            ledAccentMat.emissiveIntensity = .85 + .25 * Math.sin(t * 2);
+            rl.material.emissiveIntensity = .5 + .5 * Math.sin(t * 4);
+            if (cv.clientWidth !== R.domElement.width / R.getPixelRatio() | 0) size();
+            cam(); R.render(S, C);
+        })(0);
+    </script>
+</body>
+
+</html>
